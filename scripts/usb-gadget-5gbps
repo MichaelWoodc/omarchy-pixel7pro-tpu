@@ -1,0 +1,12 @@
+#!/bin/sh
+# This phone's USB link stops receiving at 10 Gbps. Hold the gadget at 5 Gbps.
+# Undo: systemctl disable usb-gadget-5gbps
+g=/sys/kernel/config/usb_gadget/g1
+u=11210000.usb
+[ -d "$g" ] || exit 0
+[ "$(cat $g/max_speed)" = super-speed ] && exit 0
+echo "" > $g/UDC
+sleep 1
+echo super-speed > $g/max_speed; rc=$?
+echo $u > $g/UDC || exit 1
+exit $rc

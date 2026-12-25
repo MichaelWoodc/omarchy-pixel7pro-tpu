@@ -1,0 +1,12 @@
+[Unit]
+Description=Hold the USB link at 5 Gbps (10 Gbps stalls on this phone)
+ConditionPathExists=/sys/kernel/config/usb_gadget/g1
+Before=omamobile-usb-ssh-address.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/usb-gadget-5gbps
+
+[Install]
+WantedBy=multi-user.target

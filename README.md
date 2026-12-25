@@ -2,7 +2,7 @@
 
 Notes, patches and measurements from getting the Tensor G2's Edge TPU ("Janeiro") working on two Pixel 7 Pros (`cheetah`, gs201) that run [Omamobile](https://github.com/omamobile/omamobile) (Arch Linux ARM with Omarchy) and no Android.
 
-**Status, 2026-12-24:** the TPU works on both phones. USB 3 works in both directions on phone 1. An earlier stall on phone 2, on the older kernel, has not been seen again but has not been retested there.
+**Status, 2026-12-24:** the TPU works on both phones. USB 3 works at 10 Gbps on phone 1. Phone 2 stalls within seconds at 10 Gbps and works at 5 Gbps, at about the same real speed.
 
 ## Whose work this is
 
@@ -53,7 +53,7 @@ All three apply to #349's head, `495cbd3ba`.
 | Patch | What it does | State |
 |---|---|---|
 | [0001](patches/0001-gs201-usb3-superspeed.patch) | USB 3 device mode on gs201, settings from Google's GPL driver. One cable orientation only | Works, experimental. [#376](https://github.com/omamobile/linux-omamobile/pull/376) is more complete and handles both orientations: prefer it |
-| [0002](patches/0002-f_ncm-restart-tx-timer.patch) | Backport of Linux [`78585f90feb3`](https://github.com/torvalds/linux/commit/78585f90feb3bbaf3b1c642294c8c47e451dc3cf): a busy USB network link can leave small packets stuck | Built, not tested on a phone. We could not reproduce our stall on the kernel without it. See also [#225](https://github.com/omamobile/linux-omamobile/pull/225) |
+| [0002](patches/0002-f_ncm-restart-tx-timer.patch) | Backport of Linux [`78585f90feb3`](https://github.com/torvalds/linux/commit/78585f90feb3bbaf3b1c642294c8c47e451dc3cf): a busy USB network link can leave small packets stuck | Built, not tested on a phone. It does not look like the cause of phone 2's stall (see [USB 3](#usb-3)). See also [#225](https://github.com/omamobile/linux-omamobile/pull/225) |
 | [0003](patches/0003-max77759-75-percent-limit.patch) | Stops charging at 75% and resumes at 70%, for phones that stay plugged in. The temperature guard still applies | In use on both phones |
 
 ## GPU speed and heat
@@ -93,11 +93,26 @@ No stall in 4 GB of single copies or in about 70 seconds of parallel ones. SSH e
 
 With patch 1 only one cable orientation gives USB 3. In the other, the phone falls back to USB 2 and Windows also lists an "Unknown USB Device (Port Reset Failed)". Flip the plug at the phone.
 
-Earlier, phone 2 stalled twice on large PC-to-phone copies, on a kernel from October. Reconnecting the gadget over Wi-Fi SSH brought it back. We do not know the cause. Patch 2 fixes a bug that would fit.
+### Phone 2 stalls at 10 Gbps
+
+Same PC, port, cable and kernel as phone 1. PC-to-phone copies:
+
+| Link speed | Result |
+|---|---|
+| 10 Gbps (`super-speed-plus`) | stalled 3 times out of 3, after 203 to 459 MB |
+| 5 Gbps (`super-speed`) | two 20-second runs, about 3.9 GB each at about 200 MB/s, no stall |
+
+At 5 Gbps it also ran about 131 + 128 MB/s both ways at once, and a 2.9 GB file arrived with a matching SHA-256.
+
+During a stall the phone can still send but receives nothing. The link reports U0, the controller has receive buffers queued, and the kernel logs no error. Traffic from the phone does not revive it, which is why we doubt the bug fixed by patch 2. Reconnecting the gadget does. We do not know the root cause. Both phones report hardware revision MP1.0, but their main boards have different part numbers.
+
+The workaround is a boot service that holds the gadget at 5 Gbps: copy [usb-gadget-5gbps](scripts/usb-gadget-5gbps) to `/usr/local/bin/` (mode 755) and [usb-gadget-5gbps.service](scripts/usb-gadget-5gbps.service) to `/etc/systemd/system/`, then `systemctl enable --now usb-gadget-5gbps`. It drops the USB link for a moment, so run it over Wi-Fi.
 
 ## Not tested
 
 - The TPU stack starting by itself at boot.
+- The 5 Gbps service across a reboot. It was tested by starting it by hand.
+- Phone 2 at 10 Gbps with another cable, the other plug orientation, or a cleaned port.
 - Suspend with the TPU stack running.
 - Long TPU runs on our phones. The author reports a 30-minute soak.
 
