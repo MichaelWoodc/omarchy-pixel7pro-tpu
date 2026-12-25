@@ -1,0 +1,91 @@
+# Edge TPU on a Pixel 7 Pro running Omarchy
+
+Notes, patches and measurements from getting the Tensor G2's Edge TPU ("Janeiro") working on two Pixel 7 Pros (`cheetah`, gs201) that run [Omamobile](https://github.com/omamobile/omamobile) (Arch Linux ARM with Omarchy) and no Android.
+
+**Status, 2026-12-24:** the TPU works on both phones. USB 3 works from phone to PC but stalls from PC to phone. A likely fix is built and not tested yet.
+
+## Whose work this is
+
+The TPU support is not ours. It comes from two pull requests by robertzas that were open when this was written:
+
+- kernel: [omamobile/linux-omamobile#349](https://github.com/omamobile/linux-omamobile/pull/349)
+- userspace: [omamobile/omamobile#1258](https://github.com/omamobile/omamobile/pull/1258) (`omamobile-tpu`, `tools/tpu-provision`)
+
+This repo covers how we put them on phones that were already installed, what we added, and what we measured. Most of the work was done with Claude Code.
+
+## Results
+
+| Check | Phone 1 | Phone 2 |
+|---|---|---|
+| `omamobile-tpu-selftest`, 20 runs | pass, score 0.788 | pass |
+| Median time per run on the TPU | 1.24 ms | 1.05 ms |
+
+An 8-bit PP-OCRv5 mobile text reader, on phone 1:
+
+| Model | Input | Time on the TPU |
+|---|---|---|
+| Detection | 736x992 | about 9 to 11 ms |
+| Recognition | 48x320 | about 3 to 4 ms |
+
+On one real photo, 99.9% of the output values were identical to the same models run on a PC. How accurately the 8-bit models read text has not been measured.
+
+## What we did
+
+1. **Used the kernel the TPU series was tested on.** Our installed kernel was older and lacked two things the TPU needs: the `pd_tpu` power domain code and the ACPM thermal zones. Moving the series to the old kernel would have meant running the TPU without its heat limit. We checked out #349 as it is and put our patches on top.
+2. **Built it** with `bin/omamobile kernel`, `modules`, `initramfs` and `images` from the #1258 tree. Its kernel config already has the TPU options.
+3. **Rebuilt our out-of-tree modules** for the new kernel: SMB/CIFS ([script](scripts/build-cifs-module.sh)) and the charge limit (patch 3). Without this, NAS mounts fail after the reboot.
+4. **Took Google's TPU files from our own factory image:** `tools/tpu-provision --build-only --factory cheetah-cp2a.260705.006-factory-*.zip`. Google's files are not in this repo, and you need your own copy.
+5. **Staged everything over Wi-Fi SSH.** The new modules go in their own `/usr/lib/modules/<release>`, so the running system is not affected.
+6. **Saved the current boot images**, wrote the new ones to slot B, and read each one back before rebooting ([script](scripts/write-boot-images.sh)).
+7. **Started the stack:** `systemctl start omamobile-tpu-stack`, then `omamobile-tpu-selftest`. We enabled it at boot only after it passed.
+
+### Things that tripped us up
+
+- Installed by hand, the tools also need `python-numpy`, `python-pillow` and `diffutils`. Our phones had none of the Python ones, and one had no `cmp`.
+- `tpu-provision` run under `umask 077` leaves files that the `omamobile-tpu` user can't read. Use `umask 022`, or `chmod -R a+rX` the tree.
+- An older `omamobile-device-cheetah` does not blacklist `janeiro`. Add that file before the first boot, because udev must not load the driver before Trusty and GSA are up.
+- Never unload and reload `janeiro` in one boot.
+
+## Patches
+
+All three apply to #349's head, `495cbd3ba`.
+
+| Patch | What it does | State |
+|---|---|---|
+| [0001](patches/0001-gs201-usb3-superspeed.patch) | USB 3 device mode on gs201, settings from Google's GPL driver. One cable orientation only | Works, experimental. [#376](https://github.com/omamobile/linux-omamobile/pull/376) is more complete and handles both orientations: prefer it |
+| [0002](patches/0002-f_ncm-restart-tx-timer.patch) | Backport of Linux [`78585f90feb3`](https://github.com/torvalds/linux/commit/78585f90feb3bbaf3b1c642294c8c47e451dc3cf): a busy USB network link can leave small packets stuck | Built, not tested on a phone yet. See also [#225](https://github.com/omamobile/linux-omamobile/pull/225) |
+| [0003](patches/0003-max77759-75-percent-limit.patch) | Stops charging at 75% and resumes at 70%, for phones that stay plugged in. The temperature guard still applies | In use on both phones |
+
+## GPU speed and heat
+
+Omamobile caps the Mali-G710 at 572 MHz of 848 because older kernels could not slow it down when hot. This kernel can, from 75 C. The limit can be changed while running:
+
+```sh
+echo 762000 > /sys/module/clk_acpm/parameters/gs201_gpu_max_khz   # steps: 572000 701000 762000 848000
+```
+
+Measured on phone 2 with three copies of [gpu-load.py](scripts/gpu-load.py) running. No run gave a wrong answer.
+
+| Limit | Cooling | Total speed | Peak | Slowed itself? |
+|---|---|---|---|---|
+| 848 MHz | none, phones stacked | 5.1 runs/s | 73 C | yes, within 9 s, to 400-510 MHz |
+| 848 MHz | strong fan, 1 min | 6.6 runs/s | 72 C | no |
+| 572 MHz | strong fan, 1 min | 5.5 runs/s | 65 C | no |
+| 762 MHz | open air | not measured | 74 C | yes, after 95 s |
+| 701 MHz | open air | not measured | 74 C | yes, after 125 s |
+
+Without cooling, a higher limit is slower under steady load. Temperatures are readings taken every few seconds.
+
+## Not tested
+
+- The TPU stack starting by itself at boot.
+- Suspend with the TPU stack running.
+- Long TPU runs on our phones. The author reports a 30-minute soak.
+
+## Risk
+
+This replaces the phone's kernel. On our phones the Android slot no longer boots, so the way back is Fastboot Mode and the saved boot images. Keep both ready before you try it.
+
+## Licences
+
+Kernel patches: GPL-2.0, like the kernel. Scripts and text: MIT.

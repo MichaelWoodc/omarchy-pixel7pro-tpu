@@ -1,0 +1,138 @@
+diff -urN a/drivers/power/supply/charge-limit-policy.h b/drivers/power/supply/charge-limit-policy.h
+--- a/drivers/power/supply/charge-limit-policy.h
++++ b/drivers/power/supply/charge-limit-policy.h
+@@ -0,0 +1,16 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef MAX77759_CHARGE_LIMIT_POLICY_H
++#define MAX77759_CHARGE_LIMIT_POLICY_H
++
++static inline bool charge_limit_should_hold(bool enabled, bool held, int capacity)
++{
++	if (!enabled)
++		return false;
++	if (capacity < 0 || capacity > 100)
++		return true;
++	if (held)
++		return capacity > 70;
++	return capacity >= 75;
++}
++
++#endif
+diff -urN a/drivers/power/supply/max77759_charger.c b/drivers/power/supply/max77759_charger.c
+--- a/drivers/power/supply/max77759_charger.c
++++ b/drivers/power/supply/max77759_charger.c
+@@ -24,6 +24,8 @@
+ #include <linux/string_choices.h>
+ #include <linux/workqueue.h>
+ 
++#include "charge-limit-policy.h"
++
+ /* Default values for Fast Charge Current & Float Voltage */
+ #define CHG_CC_DEFAULT_UA			2266770
+ #define CHG_FV_DEFAULT_MV			4300
+@@ -53,6 +55,18 @@
+ module_param_string(guard_psy, guard_psy, sizeof(guard_psy), 0444);
+ MODULE_PARM_DESC(guard_psy, "Battery power supply whose temp and voltage_now the guard reads");
+ 
++/* 75/70 percent state-of-charge limit; temperature policy is separate. */
++static bool charge_limit = true;
++module_param(charge_limit, bool, 0644);
++MODULE_PARM_DESC(charge_limit,
++		 "Stop charging at 75 percent, resume at 70 percent. Does not override the temperature guard. Default on.");
++
++/* Manual charge hold retains the buck supply; it is not battery isolation. */
++static bool charge_hold;
++module_param(charge_hold, bool, 0644);
++MODULE_PARM_DESC(charge_hold,
++		 "Suspend battery charging while retaining USB buck power. Independent of the temperature and capacity limits. Default off.");
++
+ #define GUARD_PERIOD_MS			30000
+ #define GUARD_RETRY_MS			2000	/* while there is no reading */
+ #define GUARD_HYST_DECIC		20	/* 2.0 C into a band before relaxing */
+@@ -131,7 +145,8 @@
+ 	int irqs[NUM_IRQS];
+ 	struct mutex lock; /* protects the state below */
+ 	enum max77759_chgr_mode mode;
+-	bool inhibit;	/* charge suspended by the temperature guard */
++	bool inhibit;	/* combined temperature and state-of-charge inhibit */
++	bool soc_inhibit;	/* owned by guard_work */
+ 
+ 	/* Temperature guard */
+ 	struct delayed_work guard_work;
+@@ -884,13 +899,27 @@
+ 
+ static void guard_set_inhibit(struct max77759_charger *chg, bool inhibit)
+ {
++	bool previous;
++	int ret;
++
+ 	guard(mutex)(&chg->lock);
+ 
++	inhibit = inhibit || chg->soc_inhibit || READ_ONCE(charge_hold);
+ 	if (chg->inhibit == inhibit)
+ 		return;
++	previous = chg->inhibit;
+ 	chg->inhibit = inhibit;
+-	if (chg->mode == MAX77759_CHGR_MODE_CHG_BUCK_ON)
+-		charger_write_mode(chg, chg->mode);
++	if (chg->mode == MAX77759_CHGR_MODE_CHG_BUCK_ON) {
++		ret = charger_write_mode(chg, chg->mode);
++		if (ret) {
++			/* Keep the old state so the next guard pass retries. */
++			chg->inhibit = previous;
++			dev_err(chg->dev, "charge inhibit update failed: %d\n", ret);
++			return;
++		}
++	}
++	dev_info(chg->dev, "charge inhibit %s (capacity hold %s)\n",
++		 str_on_off(inhibit), str_on_off(chg->soc_inhibit));
+ }
+ 
+ /* Back to the limits from the battery description, charging allowed */
+@@ -904,6 +933,31 @@
+ 	dev_info(chg->dev, "temperature guard off\n");
+ }
+ 
++static void charge_limit_update(struct max77759_charger *chg)
++{
++	union power_supply_propval val;
++	struct power_supply *psy;
++	bool enabled = READ_ONCE(charge_limit);
++	int capacity = -ENODEV;
++	bool held;
++
++	if (enabled) {
++		psy = power_supply_get_by_name(guard_psy);
++		if (psy) {
++			if (!power_supply_get_property(psy,
++						       POWER_SUPPLY_PROP_CAPACITY, &val))
++				capacity = val.intval;
++			power_supply_put(psy);
++		}
++	}
++	held = charge_limit_should_hold(enabled, chg->soc_inhibit, capacity);
++	if (held != chg->soc_inhibit)
++		dev_info(chg->dev,
++			 "charge limit: capacity %d%%, hold %s (stop 75%%, resume 70%%)\n",
++			 capacity, str_on_off(held));
++	chg->soc_inhibit = held;
++}
++
+ static void guard_work_item(struct work_struct *work)
+ {
+ 	struct max77759_charger *chg =
+@@ -913,10 +967,13 @@
+ 	bool read_ok;
+ 	u32 fv, cc;
+ 
+-	if (!temp_guard) {
++	charge_limit_update(chg);
++	if (!READ_ONCE(temp_guard)) {
+ 		WRITE_ONCE(chg->guard_no_reading, false);
+ 		if (chg->guard_active)
+ 			guard_release(chg);
++		else
++			guard_set_inhibit(chg, false);
+ 		goto out;
+ 	}
+ 
