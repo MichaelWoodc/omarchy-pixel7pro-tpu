@@ -13,6 +13,8 @@ The TPU support is not ours. It comes from two pull requests by robertzas that w
 
 This repo covers how we put them on phones that were already installed, what we added, and what we measured. Most of the work was done with Claude Code.
 
+To do it all again from a blank phone, follow [REBUILD.md](REBUILD.md).
+
 ## Results
 
 | Check | Phone 1 | Phone 2 |
