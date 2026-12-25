@@ -2,7 +2,7 @@
 
 Notes, patches and measurements from getting the Tensor G2's Edge TPU ("Janeiro") working on two Pixel 7 Pros (`cheetah`, gs201) that run [Omamobile](https://github.com/omamobile/omamobile) (Arch Linux ARM with Omarchy) and no Android.
 
-**Status, 2026-12-24:** the TPU works on both phones. USB 3 works from phone to PC but stalls from PC to phone. A likely fix is built and not tested yet.
+**Status, 2026-12-24:** the TPU works on both phones. USB 3 works in both directions on phone 1. An earlier stall on phone 2, on the older kernel, has not been seen again but has not been retested there.
 
 ## Whose work this is
 
@@ -53,7 +53,7 @@ All three apply to #349's head, `495cbd3ba`.
 | Patch | What it does | State |
 |---|---|---|
 | [0001](patches/0001-gs201-usb3-superspeed.patch) | USB 3 device mode on gs201, settings from Google's GPL driver. One cable orientation only | Works, experimental. [#376](https://github.com/omamobile/linux-omamobile/pull/376) is more complete and handles both orientations: prefer it |
-| [0002](patches/0002-f_ncm-restart-tx-timer.patch) | Backport of Linux [`78585f90feb3`](https://github.com/torvalds/linux/commit/78585f90feb3bbaf3b1c642294c8c47e451dc3cf): a busy USB network link can leave small packets stuck | Built, not tested on a phone yet. See also [#225](https://github.com/omamobile/linux-omamobile/pull/225) |
+| [0002](patches/0002-f_ncm-restart-tx-timer.patch) | Backport of Linux [`78585f90feb3`](https://github.com/torvalds/linux/commit/78585f90feb3bbaf3b1c642294c8c47e451dc3cf): a busy USB network link can leave small packets stuck | Built, not tested on a phone. We could not reproduce our stall on the kernel without it. See also [#225](https://github.com/omamobile/linux-omamobile/pull/225) |
 | [0003](patches/0003-max77759-75-percent-limit.patch) | Stops charging at 75% and resumes at 70%, for phones that stay plugged in. The temperature guard still applies | In use on both phones |
 
 ## GPU speed and heat
@@ -73,8 +73,26 @@ Measured on phone 2 with three copies of [gpu-load.py](scripts/gpu-load.py) runn
 | 572 MHz | strong fan, 1 min | 5.5 runs/s | 65 C | no |
 | 762 MHz | open air | not measured | 74 C | yes, after 95 s |
 | 701 MHz | open air | not measured | 74 C | yes, after 125 s |
+| 572 MHz | open air | not measured | 74 C | yes, after 7 min |
 
 Without cooling, a higher limit is slower under steady load. Temperatures are readings taken every few seconds.
+
+## USB 3
+
+Phone 1 on a Windows 11 PC, SSH over the USB network link, with the `tpu1` kernel (patch 1 and not patch 2):
+
+| Copy | USB 2 | USB 3 |
+|---|---|---|
+| PC to phone, one at a time | 35 MB/s | 131-134 MB/s |
+| Phone to PC, one at a time | 42 MB/s | 135-142 MB/s |
+| PC to phone, four at once | not measured | about 200 MB/s |
+| Both ways, two each | not measured | about 135 + 113 MB/s |
+
+No stall in 4 GB of single copies or in about 70 seconds of parallel ones. SSH encryption is probably part of the limit.
+
+With patch 1 only one cable orientation gives USB 3. In the other, the phone falls back to USB 2 and Windows also lists an "Unknown USB Device (Port Reset Failed)". Flip the plug at the phone.
+
+Earlier, phone 2 stalled twice on large PC-to-phone copies, on a kernel from October. Reconnecting the gadget over Wi-Fi SSH brought it back. We do not know the cause. Patch 2 fixes a bug that would fit.
 
 ## Not tested
 
