@@ -95,6 +95,14 @@ No stall in 4 GB of single copies or in about 70 seconds of parallel ones. SSH e
 
 With patch 1 only one cable orientation gives USB 3. In the other, the phone falls back to USB 2 and Windows also lists an "Unknown USB Device (Port Reset Failed)". Flip the plug at the phone.
 
+### Better: the USB fix from #376
+
+Phone 2 now runs [#376](https://github.com/omamobile/linux-omamobile/pull/376) at `02d5a2251` on top of #349, in place of patch 1. All tests passed at 10 Gbps, and phone to PC went from 219 to 375 MB/s. It needs `tcpci_maxim` and `gpio_max77759`. On an older device package, allow them with a file `/etc/modprobe.d/omamobile-max77759.conf` that holds only `blacklist nvmem_max77759`. Without them the link is USB 2. Phone 2 can no longer connect at 5 Gbps on this kernel.
+
+### Sleep
+
+Phone 2 slept 6 times for 30 seconds on the `tpu1` kernel, with the modem off. It woke up every time and the TPU test passed after each one.
+
 ### Phone 2 stalls at 10 Gbps
 
 **Update 2026-12-25: fixed with a new cable.** We used a new USB-A to USB-C 3.1 Gen 2, 10Gbps, USB-IF Certified cable. Phone 2 then moved over 40 GB at 10 Gbps with no stall, at about 210 MB/s to the phone and 221 MB/s from it. The PC port changed too, so the old port could also be the cause. Try a new cable first. The 5 Gbps service below is now off.
@@ -119,7 +127,7 @@ The workaround is a boot service that holds the gadget at 5 Gbps: copy [usb-gadg
 ## Not tested
 
 - The TPU stack starting by itself at boot on phone 1. It did on phone 2.
-- Suspend with the TPU stack running.
+- Suspend for longer than 30 seconds.
 - Long TPU runs on our phones. The author reports a 30-minute soak.
 
 ## Risk
