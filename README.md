@@ -29,7 +29,7 @@ An 8-bit PP-OCRv5 mobile text reader, on phone 1:
 | Detection | 736x992 | about 9 to 11 ms |
 | Recognition | 48x320 | about 3 to 4 ms |
 
-On one real photo, 99.9% of the output values were identical to the same models run on a PC. How accurately the 8-bit models read text has not been measured.
+On one real photo, 99.9% of the output values were identical to the same models run on a PC. The 8-bit reader is not good enough to use: on 200 photos it got 0 house numbers right, against 9 to 15 for the normal version. Even on clean printed numbers it drops digits, also when the 8-bit file runs on a PC. The speed is real, but the conversion needs work.
 
 ## What we did
 
