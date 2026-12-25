@@ -132,7 +132,7 @@ Never unload and reload `janeiro` in one boot. Hold off on `omarchy update` unti
 
 ## 8. USB 3
 
-Copy a few GB to the phone. If it stalls at 10 Gbps, install the 5 Gbps service described in the [README](README.md#phone-2-stalls-at-10-gbps). If the link comes up as USB 2, turn the plug over at the phone.
+Copy a few GB to the phone. If it stalls at 10 Gbps, try a certified 10 Gbps cable first. If that does not help, try the 5 Gbps service described in the [README](README.md#phone-2-stalls-at-10-gbps). If the link comes up as USB 2, turn the plug over at the phone.
 
 ## 9. GPU limit
 

@@ -2,7 +2,7 @@
 
 Notes, patches and measurements from getting the Tensor G2's Edge TPU ("Janeiro") working on two Pixel 7 Pros (`cheetah`, gs201) that run [Omamobile](https://github.com/omamobile/omamobile) (Arch Linux ARM with Omarchy) and no Android.
 
-**Status, 2026-12-24:** the TPU works on both phones. USB 3 works at 10 Gbps on phone 1. Phone 2 stalls within seconds at 10 Gbps and works at 5 Gbps, at about the same real speed.
+**Status, 2026-12-24:** the TPU works on both phones. USB 3 works at 10 Gbps on both phones with a good cable. Phone 2 stalled until we changed the cable.
 
 ## Whose work this is
 
@@ -97,6 +97,12 @@ With patch 1 only one cable orientation gives USB 3. In the other, the phone fal
 
 ### Phone 2 stalls at 10 Gbps
 
+**Update 2026-12-25: fixed with a new cable.** We used a new USB-A to USB-C 3.1 Gen 2, 10Gbps, USB-IF Certified cable. Phone 2 then moved over 40 GB at 10 Gbps with no stall, at about 210 MB/s to the phone and 221 MB/s from it. The PC port changed too, so the old port could also be the cause. Try a new cable first. The 5 Gbps service below is now off.
+
+Do not use the 5 Gbps service on every phone. Phone 1 cannot connect at 5 Gbps at all. The log says `unexpected direction for Data Phase`. A developer sees the same thing on another phone in [#376](https://github.com/omamobile/linux-omamobile/pull/376).
+
+What we saw with the old cable:
+
 Same PC, port, cable and kernel as phone 1. PC-to-phone copies:
 
 | Link speed | Result |
@@ -113,7 +119,6 @@ The workaround is a boot service that holds the gadget at 5 Gbps: copy [usb-gadg
 ## Not tested
 
 - The TPU stack starting by itself at boot on phone 1. It did on phone 2.
-- Phone 2 at 10 Gbps with another cable, the other plug orientation, or a cleaned port.
 - Suspend with the TPU stack running.
 - Long TPU runs on our phones. The author reports a 30-minute soak.
 
