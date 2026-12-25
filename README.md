@@ -106,12 +106,11 @@ At 5 Gbps it also ran about 131 + 128 MB/s both ways at once, and a 2.9 GB file 
 
 During a stall the phone can still send but receives nothing. The link reports U0, the controller has receive buffers queued, and the kernel logs no error. Traffic from the phone does not revive it, which is why we doubt the bug fixed by patch 2. Reconnecting the gadget does. We do not know the root cause. Both phones report hardware revision MP1.0, but their main boards have different part numbers.
 
-The workaround is a boot service that holds the gadget at 5 Gbps: copy [usb-gadget-5gbps](scripts/usb-gadget-5gbps) to `/usr/local/bin/` (mode 755) and [usb-gadget-5gbps.service](scripts/usb-gadget-5gbps.service) to `/etc/systemd/system/`, then `systemctl enable --now usb-gadget-5gbps`. It drops the USB link for a moment, so run it over Wi-Fi.
+The workaround is a boot service that holds the gadget at 5 Gbps: copy [usb-gadget-5gbps](scripts/usb-gadget-5gbps) to `/usr/local/bin/` (mode 755) and [usb-gadget-5gbps.service](scripts/usb-gadget-5gbps.service) to `/etc/systemd/system/`, then `systemctl enable --now usb-gadget-5gbps`. It drops the USB link for a moment, so run it over Wi-Fi. It held across a reboot.
 
 ## Not tested
 
-- The TPU stack starting by itself at boot.
-- The 5 Gbps service across a reboot. It was tested by starting it by hand.
+- The TPU stack starting by itself at boot on phone 1. It did on phone 2.
 - Phone 2 at 10 Gbps with another cable, the other plug orientation, or a cleaned port.
 - Suspend with the TPU stack running.
 - Long TPU runs on our phones. The author reports a 30-minute soak.
