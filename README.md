@@ -2,7 +2,7 @@
 
 Notes, patches and measurements from getting the Tensor G2's Edge TPU ("Janeiro") working on two Pixel 7 Pros (`cheetah`, gs201) that run [Omamobile](https://github.com/omamobile/omamobile) (Arch Linux ARM with Omarchy) and no Android.
 
-**Status, 2026-12-24:** the TPU works on both phones. USB 3 works at 10 Gbps on both phones with a good cable. Phone 2 stalled until we changed the cable.
+**Status, 2026-12-25:** the TPU works on both phones. USB 3 works at 10 Gbps on both phones with a good cable. Phone 2 stalled until we changed the cable.
 
 ## Whose work this is
 
@@ -97,7 +97,7 @@ With patch 1 only one cable orientation gives USB 3. In the other, the phone fal
 
 ### Better: the USB fix from #376
 
-Phone 2 now runs [#376](https://github.com/omamobile/linux-omamobile/pull/376) at `02d5a2251` on top of #349, in place of patch 1. All tests passed at 10 Gbps, and phone to PC went from 219 to 375 MB/s. It needs `tcpci_maxim` and `gpio_max77759`. On an older device package, allow them with a file `/etc/modprobe.d/omamobile-max77759.conf` that holds only `blacklist nvmem_max77759`. Without them the link is USB 2. Phone 2 can no longer connect at 5 Gbps on this kernel.
+Both phones now run [#376](https://github.com/omamobile/linux-omamobile/pull/376) at `02d5a2251` on top of #349, in place of patch 1. All tests passed at 10 Gbps, and phone to PC went from about 220 to about 375 MB/s. It needs `tcpci_maxim` and `gpio_max77759`. On an older device package, allow them with a file `/etc/modprobe.d/omamobile-max77759.conf` that holds only `blacklist nvmem_max77759`. Without them the link is USB 2. Phone 2 can no longer connect at 5 Gbps on this kernel, and phone 1 never could. Use 10 Gbps ports and cables.
 
 ### Sleep
 
@@ -126,7 +126,6 @@ The workaround is a boot service that holds the gadget at 5 Gbps: copy [usb-gadg
 
 ## Not tested
 
-- The TPU stack starting by itself at boot on phone 1. It did on phone 2.
 - Suspend for longer than 30 seconds.
 - Long TPU runs on our phones. The author reports a 30-minute soak.
 

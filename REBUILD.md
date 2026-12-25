@@ -38,9 +38,9 @@ git fetch origin pull/349/head && git checkout -b omamobile-tpu 495cbd3ba6fcb259
 
 ```sh
 # USB 3, pick one:
-#  a) #376, faster and more complete (phone 2 runs this). Also needs the modprobe file in the README.
+#  a) #376, faster and more complete (both phones run this). Also needs the modprobe file in the README.
 git fetch origin pull/376/head && git cherry-pick 93202c01f..02d5a2251
-#  b) our simple patch (phone 1 runs this):
+#  b) our older, simple patch:
 # git apply ~/omarchy-pixel7pro-tpu/patches/0001-gs201-usb3-superspeed.patch
 echo "-tpu1" > localversion-tpu
 git add -A && git commit -m "local: USB3 on the TPU kernel"
