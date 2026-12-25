@@ -74,6 +74,7 @@ Measured on phone 2 with three copies of [gpu-load.py](scripts/gpu-load.py) runn
 | 762 MHz | open air | not measured | 74 C | yes, after 95 s |
 | 701 MHz | open air | not measured | 74 C | yes, after 125 s |
 | 572 MHz | open air | not measured | 74 C | yes, after 7 min |
+| 510 MHz | open air | not measured | 73 C | no, level after 4 min |
 
 Without cooling, a higher limit is slower under steady load. Temperatures are readings taken every few seconds.
 
